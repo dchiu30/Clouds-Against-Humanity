@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Write the wiki Contents page, the sidebar and the Home page map from one manifest (issue #249).
 
-The manifest, docs/wiki/_nav.yaml, lists every wiki page once, in a theme group, with a
+The manifest is the directory docs/wiki/_nav/: index.yaml (groups, links, readers, goals) plus one
+<group id>.yaml page list per group. It lists every wiki page once, in a theme group, with a
 short title, an audience, an optional status marker and a one-line description. Three
 outputs are generated from it, so adding a page is one line in one file:
 
@@ -49,11 +50,11 @@ previous, next) and the full one at the end (previous, next, the rest of its gro
 BEGIN GENERATED PAGE NAV and an END GENERATED PAGE NAV line (NAV_BEGIN, NAV_END; "top" and "bottom"). They are NOT
 stored in docs/wiki/*.md: a block lists the neighbors and the whole group, so storing it made every new page rewrite
 28 to 42 other files and every lesson PR conflict with every other. scripts/gen-wiki.sh calls `--publish-to DIR`, which
-renders the pages with their blocks from docs/wiki/_nav.yaml into a staging tree, and publishes that. Home and Contents
+renders the pages with their blocks from docs/wiki/_nav/ into a staging tree, and publishes that. Home and Contents
 get none, nor does a page whose first line is a GENERATED comment (another generator writes it whole). --check fails
 when a page file still carries a navigation block (running the generator without arguments removes it), and when a
 page cannot take the blocks at publish time. The optional `related` list of a page entry, the fallback rule and the
-reading orders are explained in the header of docs/wiki/_nav.yaml.
+reading orders are explained in the header of docs/wiki/_nav/index.yaml.
 
 In-page contents (issue #441): a page whose author text (all generated blocks taken out) is over TOC_MIN_LINES
 (300) lines gets a third generated block, between TOC_BEGIN and TOC_END ("BEGIN/END GENERATED PAGE CONTENTS"), right
@@ -67,6 +68,7 @@ Tests read pages through tests/wikitext.py page_text(), which strips this block 
 Parts, kept apart on purpose (the same shape as gen_project_status.py):
 
   load_manifest(text)       parse and reject duplicate keys; PyYAML is imported here only
+  load_manifest_dir(dir)    read docs/wiki/_nav/ (index.yaml plus one page list per group) into one manifest
   validate(manifest, pages) pure: the problems with a manifest against a set of page names
   render_contents(m), render_sidebar(m), render_home_map(m)
                             pure: manifest in, Markdown out. No file reads, no clock.
@@ -101,7 +103,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = Path("docs/wiki")
-MANIFEST = WIKI / "_nav.yaml"
+MANIFEST = WIKI / "_nav"  # a directory: index.yaml plus one <group id>.yaml page list per group
+LEGACY_MANIFEST = WIKI / "_nav.yaml"  # the old single file; still read when the directory is absent
 CONTENTS = WIKI / "Contents.md"
 SIDEBAR = WIKI / "_Sidebar.md"
 HOME = WIKI / "Home.md"
@@ -154,11 +157,19 @@ FORBIDDEN_TEXT = ("|", "\n", "\r", "—", "–", "](", "<", ">", "`")
 
 
 def load_manifest(text: str) -> dict:
-    """Parse the manifest. A repeated key in any mapping is an error, not a silent overwrite."""
+    """Parse a manifest mapping. A repeated key in any mapping is an error, not a silent overwrite."""
+    loaded = load_yaml_any(text)
+    if not isinstance(loaded, dict):
+        raise TypeError("the manifest must be a mapping with groups, pages and links")
+    return loaded
+
+
+def load_yaml_any(text: str):
+    """Strict, safe YAML parse (no Python tags, no repeated keys); returns whatever the document holds."""
     try:
         import yaml
     except ImportError as exc:  # pragma: no cover - CI installs PyYAML
-        raise RuntimeError("PyYAML is required to read docs/wiki/_nav.yaml") from exc
+        raise RuntimeError("PyYAML is required to read docs/wiki/_nav/") from exc
 
     class Strict(yaml.SafeLoader):
         pass
@@ -177,9 +188,33 @@ def load_manifest(text: str) -> dict:
         loaded = yaml.load(text, Loader=Strict)  # a SafeLoader subclass: no Python tags
     except yaml.YAMLError as exc:
         raise ValueError(f"malformed YAML: {str(exc).splitlines()[0] if str(exc) else type(exc).__name__}") from exc
-    if not isinstance(loaded, dict):
-        raise TypeError("the manifest must be a mapping with groups, pages and links")
     return loaded
+
+
+def load_manifest_dir(directory: Path) -> dict:
+    """Load docs/wiki/_nav/: index.yaml (groups, links, readers, goals) plus <group id>.yaml, a list of page entries.
+
+    A group with no file has no pages; a file whose name is not a declared group id is an error, so a typo cannot
+    drop pages silently. The result has the shape load_manifest gives for the old single file.
+    """
+    manifest = load_manifest((directory / "index.yaml").read_text(encoding="utf-8"))
+    if "pages" in manifest:
+        raise ValueError("index.yaml must not carry pages: they live in one <group id>.yaml file per group")
+    ids = [g.get("id") for g in groups_of(manifest) if isinstance(g, dict)]
+    files = {p.stem: p for p in directory.glob("*.yaml") if p.name != "index.yaml"}
+    for stem in sorted(set(files) - set(ids)):
+        raise ValueError(f"{stem}.yaml is not a declared group id in index.yaml")
+    pages: dict[str, list] = {}
+    for gid in ids:
+        if gid in files:
+            listed = load_yaml_any(files[gid].read_text(encoding="utf-8"))
+            if listed is None:
+                listed = []
+            if not isinstance(listed, list):
+                raise TypeError(f"{files[gid].name} must be a list of page entries")
+            pages[gid] = listed
+    manifest["pages"] = pages
+    return manifest
 
 
 def groups_of(manifest: dict) -> list[dict]:
@@ -300,6 +335,32 @@ def _related_problems(where: str, page: object, related: object, listed: set[str
     return problems
 
 
+def _series_problems(manifest: dict) -> list[str]:
+    """A series is one run of neighboring pages of ONE group, in display order (a sorted group is title-sorted):
+    the sidebar folds it into a single line."""
+    problems: list[str] = []
+    home: dict[str, str] = {}
+    sorted_ids = {g.get("id") for g in groups_of(manifest) if isinstance(g, dict) and g.get("order") == "sorted"}
+    for gid, group_entries in (manifest.get("pages") or {}).items():
+        previous = None
+        closed: set[str] = set()
+        shown = list(group_entries or [])
+        if gid in sorted_ids and all(isinstance(e, dict) and isinstance(e.get("title"), str) for e in shown):
+            shown.sort(key=lambda e: e["title"].casefold())  # the display order entries() gives, which the sidebar folds
+        for e in shown:
+            name = e.get("series") if isinstance(e, dict) else None
+            name = name if isinstance(name, str) else None
+            if name != previous and previous is not None:
+                closed.add(previous)
+            if name is not None:
+                if home.setdefault(name, gid) != gid:
+                    problems.append(f"series {name!r} is in groups {home[name]} and {gid}; a series lives in one group")
+                elif name in closed:
+                    problems.append(f"series {name!r} in group {gid} is not contiguous: its pages must follow one another")
+            previous = name
+    return problems
+
+
 def validate(manifest: dict, pages: set[str]) -> list[str]:
     """Problems with a manifest, given the page names that exist in docs/wiki (minus the special ones).
 
@@ -345,7 +406,7 @@ def validate(manifest: dict, pages: set[str]) -> list[str]:
                 continue
             name = e.get("page")
             where = f"pages.{gid}.{name}"
-            extra = set(e) - {"page", "title", "audience", "status", "desc", "sidebar", "subgroup", "related"}
+            extra = set(e) - {"page", "title", "audience", "status", "desc", "sidebar", "subgroup", "related", "series"}
             if extra:
                 problems.append(f"{where}: unknown field(s) {sorted(extra)}")
             if not isinstance(name, str) or not PAGE_NAME.match(name):
@@ -364,12 +425,16 @@ def validate(manifest: dict, pages: set[str]) -> list[str]:
                 problems.append(f"{where}: status {e['status']!r} is not one of {STATUSES}")
             if "sidebar" in e and not isinstance(e["sidebar"], bool):
                 problems.append(f"{where}: sidebar must be true or false")
+            if "series" in e:
+                problems += _text_problems(where, "series", e["series"], MAX_TITLE)
             if "subgroup" in e:
                 problems += _text_problems(where, "subgroup", e["subgroup"], MAX_TITLE)
                 if gid == TOP_GROUP:
                     problems.append(f"{where}: the {TOP_GROUP!r} group is the sidebar's top row and takes no subgroup")
                 if any(g.get("id") == gid and g.get("numbered") and not g.get("track") for g in groups if isinstance(g, dict)):
                     problems.append(f"{where}: a numbered group is a reading path and takes no subgroup")
+
+    problems += _series_problems(manifest)
 
     for gid, group_links in (manifest.get("links") or {}).items():
         for e in group_links or []:
@@ -434,11 +499,27 @@ def _sidebar_item(entry: dict) -> str:
     return f"[{entry['title']}]({entry['page']}.md){_suffix(entry)}"
 
 
+def fold_series(pages: list[dict]) -> list[dict]:
+    """Fold each run of pages sharing a `series` into one entry: the series name as the title, the first page as
+    the link, pinned when any member is pinned. Pages with no series pass through. Only the sidebar folds; Contents,
+    Home and the page navigation keep every page."""
+    folded: list[dict] = []
+    for e in pages:
+        name = e.get("series")
+        last = folded[-1] if folded else None
+        if name and last is not None and last.get("series") == name and last.get("_folded"):
+            if e.get("sidebar"):
+                last["sidebar"] = True
+            continue
+        folded.append({**{k: v for k, v in e.items() if k != "status"}, "title": name, "_folded": True} if name else e)
+    return folded
+
+
 def sidebar_entries(manifest: dict, group: dict) -> list[dict]:
     """The entries a group shows in the sidebar: see the module docstring for the rule."""
     gid = group["id"]
     pages, extra = entries(manifest, gid), link_entries(manifest, gid)
-    everything = pages + extra
+    everything = fold_series(pages) + extra
     if group.get("numbered") and not group.get("track"):
         return everything
     # Marked entries are pinned to the top; the rest follow. Both keep display order, nothing is dropped.
@@ -502,39 +583,54 @@ def render_sidebar(manifest: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def quality_line(manifest: dict, group_id: str) -> str:
+    """Counts of a group's own pages by manifest status, computed here and never typed by hand:
+    "30 pages: 24 verified, 4 draft, 1 est. steps, 1 unbuilt". A page with no status is verified;
+    a status with no pages is left out. Outside links are not pages of the wiki and are not counted."""
+    pages = entries(manifest, group_id)
+    counts = {"verified": sum(1 for e in pages if not e.get("status"))}
+    counts.update({s: sum(1 for e in pages if e.get("status") == s) for s in STATUSES})
+    parts = ", ".join(f"{n} {label}" for label, n in counts.items() if n)
+    noun = "page" if len(pages) == 1 else "pages"
+    return f"{len(pages)} {noun}: {parts}" if parts else f"{len(pages)} {noun}"
+
+
+def _track_firsts(manifest: dict) -> dict[str, str]:
+    """First page of each topic track -> the track's group id (the Home goal line that opens a track)."""
+    return {entries(manifest, g["id"])[0]["page"]: g["id"] for g in groups_of(manifest) if g.get("track") and entries(manifest, g["id"])}
+
+
 def render_home_map(manifest: dict) -> str:
-    """The generated block of Home.md, markers included: a Start-here line per kind of reader, then
-    every page grouped like Contents with its one-line description (and status marker)."""
+    """The generated block of Home.md, markers included: a Start-here line per kind of reader and per
+    topic track or goal (a track line carries the track's quality counts), then a link to Contents for
+    the full page list, which Home does not repeat."""
     groups = groups_of(manifest)
     total = sum(len(entries(manifest, g["id"])) for g in groups)
     titles = {e["page"]: e["title"] for g in groups for e in entries(manifest, g["id"])}
-    out = [
-        HOME_BEGIN,
-        "",
-        "## Every page, by theme",
-        "",
-        (
-            f"All {total} pages of this wiki, grouped the way [Contents](Contents.md) groups them, with one line on what "
-            "each is for. Pages marked draft, est. steps or unbuilt say so in their own banner; "
-            "[Contents](Contents.md) explains the markers."
-        ),
-    ]
+    out = [HOME_BEGIN, "", "## More ways in"]
     readers = manifest.get("readers") or []
     if readers:
         out += ["", "### Start here, by kind of reader", ""]
         out += [f"- **{r['who']}**: [{titles[r['page']]}]({r['page']}.md)" for r in readers]
     goals = manifest.get("goals") or []
     if goals:
+        firsts = _track_firsts(manifest)
         out += ["", "### Start here, by topic track and by goal", ""]
-        out += [f"- **{r['who']}**: [{titles[r['page']]}]({r['page']}.md)" for r in goals]
-    for g in groups:
-        pages, extra = entries(manifest, g["id"]), link_entries(manifest, g["id"])
-        out += ["", f"### {g['title']}", ""]
-        for number, e in enumerate(pages, start=1):
-            bullet = f"{number}." if g.get("numbered") else "-"
-            out.append(f"{bullet} [{e['title']}]({e['page']}.md){_suffix(e)}: {e['desc']}")
-        out += [f"- [{e['title']}]({e['url']}): {e['desc']}" for e in extra]
-    out += ["", HOME_END]
+        for r in goals:
+            line = f"- **{r['who']}**: [{titles[r['page']]}]({r['page']}.md)"
+            if r["page"] in firsts and r["who"].startswith("Track "):
+                line += f" ({quality_line(manifest, firsts[r['page']])})"
+            out.append(line)
+    out += [
+        "",
+        (
+            f"All {total} pages of this wiki, grouped by theme with one line on what each is for, are on "
+            "[Contents](Contents.md). Pages marked draft, est. steps or unbuilt say so in their own banner; "
+            "Contents explains the markers."
+        ),
+        "",
+        HOME_END,
+    ]
     return "\n".join(out)
 
 
@@ -589,7 +685,7 @@ def render_contents(manifest: dict) -> str:
         pages = entries(manifest, g["id"])
         extra = link_entries(manifest, g["id"])
         numbered = bool(g.get("numbered"))
-        out += ["", f"## {g['title']}", ""]
+        out += ["", f"## {g['title']}", "", quality_line(manifest, g["id"]), ""]
         head = (["Step"] if numbered else []) + ["Page", "What it is for and who it is for", "Audience", "Status"]
         out.append(_row(head))
         out.append(_row(["---"] * len(head)))
@@ -899,7 +995,11 @@ def wiki_pages(root: Path) -> set[str]:
 
 
 def read_manifest(root: Path) -> dict:
-    return load_manifest((root / MANIFEST).read_text(encoding="utf-8"))
+    """The manifest of a tree: docs/wiki/_nav/ when it exists, else the old single docs/wiki/_nav.yaml."""
+    directory = root / MANIFEST
+    if directory.is_dir():
+        return load_manifest_dir(directory)
+    return load_manifest((root / LEGACY_MANIFEST).read_text(encoding="utf-8"))
 
 
 def check(root: Path) -> list[str]:

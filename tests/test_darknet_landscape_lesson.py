@@ -10,6 +10,8 @@ trades it describes, a number with no date or a claims row with no URL would eac
 import re
 from pathlib import Path
 
+from wikitext import glossary_text, nav_text
+
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "docs" / "wiki"
 NAME = "The-Darknet-Landscape-Markets-OPSEC-Clearnet-and-Layering-Tor-I2P-and-VPN"
@@ -78,7 +80,7 @@ def test_every_linked_wiki_page_exists_and_the_neighbors_are_named():
 
 
 def test_the_lesson_is_registered_in_contents_reading_order_and_nav():
-    nav = (WIKI / "_nav.yaml").read_text(encoding="utf-8")
+    nav = nav_text(WIKI)
     assert f"page: {NAME}," in nav
     for special in ("Contents.md", "Reading-Order.md"):
         assert f"{NAME}.md" in (WIKI / special).read_text(encoding="utf-8"), special
@@ -91,7 +93,7 @@ def test_glossary_rows_point_at_real_headings():
              for h in re.findall(r"^#+ (.+)$", text(), re.MULTILINE)}
     anchors = set()
     rows = 0
-    for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines():
+    for line in glossary_text(WIKI).splitlines():
         if f"{NAME}.md" in line:
             rows += 1
             anchors.update(re.findall(rf"{NAME}\.md#([a-z0-9-]+)", line))

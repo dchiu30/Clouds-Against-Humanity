@@ -14,7 +14,7 @@ import json
 import re
 from pathlib import Path
 
-from wikitext import page_text
+from wikitext import glossary_text, nav_text, page_text
 
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "docs" / "wiki"
@@ -166,7 +166,7 @@ def test_a_page_with_a_link_cap_is_not_linked():
 
 
 def test_the_lesson_is_registered_in_contents_reading_order_and_nav():
-    nav = (WIKI / "_nav.yaml").read_text(encoding="utf-8")
+    nav = nav_text(WIKI)
     assert f"page: {NAME}," in nav
     for special in ("Contents.md", "Reading-Order.md"):
         assert f"{NAME}.md" in (WIKI / special).read_text(encoding="utf-8"), special
@@ -180,7 +180,7 @@ def test_glossary_rows_point_at_real_headings():
     anchors = set()
     rows = 0
     terms = []
-    for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines():
+    for line in glossary_text(WIKI).splitlines():
         if f"{NAME}.md" in line:
             rows += 1
             terms.append(line.split("|")[1].strip().strip("*").lower())

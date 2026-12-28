@@ -29,13 +29,14 @@ file does not match the manifest. -->
 21. [Roadmap](Roadmap.md)
 - [Full list (21)](Contents.md#core-path-read-in-this-order)
 </details>
-<details><summary><b>Track 1: Foundations</b> (37)</summary>
+<details><summary><b>Track 1: Foundations</b> (55)</summary>
 
-<details><summary>OS and Linux, git and the terminal (12)</summary>
+<details><summary>OS and Linux, git and the terminal (14)</summary>
 
 - [Git from zero](Git-From-Zero.md) · [The terminal and your first script](Terminal-and-Your-First-Script.md) · [Linux for enterprise beginners](Linux-for-Enterprise-Beginners.md) (est. steps) · [First hour on a new system](First-Hour-on-a-New-System-Updates-and-Baseline.md)
 - [Patch management and automatic security updates](Patch-Management-and-Automatic-Security-Updates.md) · [Red and blue, and choosing your lab OS](Red-and-Blue-Yin-and-Yang-and-Your-Lab-OS.md) · [Virtual machines and hypervisors: desktop to datacenter](Virtual-Machines-Hypervisors-Desktop-and-Datacenter-Options.md) (draft)
 - [Device firmware security: Intel ME, AMD PSP, MINIX and kernel design](Device-Firmware-Security-Intel-ME-AMD-PSP-MINIX-and-Kernel-Design.md) (draft) · [Virtual machines, containers and cloud service models](Virtual-Machines-Containers-and-Cloud-Service-Models.md) · [Kubernetes for beginners](Kubernetes-for-Beginners-What-It-Adds-Over-Docker-and-Compose.md) (draft)
+- [Choosing a container engine: Docker, Podman, Kubernetes, Portainer and Cockpit](Choosing-a-Container-Engine-Docker-Podman-Kubernetes-Portainer-Cockpit.md) (draft) · [Self-hosting AI: Ollama, vLLM and the GPU stack](Self-Hosting-AI-Ollama-FrankenLLM-vLLM-and-the-GPU-Stack-PyTorch-CUDA-ROCm-and-Intel.md) (draft)
 - [Windows, Active Directory and macOS](Windows-Active-Directory-and-macOS-in-the-Enterprise.md) · [Cron, systemd timers and init scripts versus systemd](Cron-Systemd-Timers-and-Init-Scripts-vs-Systemd.md) (draft)
 </details>
 <details><summary>Networking (5)</summary>
@@ -51,8 +52,8 @@ file does not match the manifest. -->
 </details>
 <details><summary>Infrastructure as code (8)</summary>
 
-- [Data formats: JSON, YAML, HCL](Data-Formats-JSON-YAML-HCL.md) · [OpenTofu from zero](OpenTofu-From-Zero.md) · [OpenTofu plans, state, drift and recovery](Plans-State-Drift-and-Recovery.md) · [Ansible: configuration management versus provisioning](Ansible-Configuration-Management-Versus-Provisioning.md) (draft)
-- [Native IaC versus open standards](Native-IaC-vs-Open-Standards-CloudFormation-ARM-Bicep-and-OpenTofu.md) (draft) · [Spacelift from zero](Spacelift-From-Zero.md) · [Build and destroy: one stack per service](Build-and-Destroy-Stack-Per-Service.md) · [Environments and promotion](Environments-and-Promotion-Dev-Staging-Production.md) (unbuilt)
+- [Data formats: JSON, YAML, HCL](Data-Formats-JSON-YAML-HCL.md) · [OpenTofu from zero](OpenTofu-From-Zero.md) · [Plans, state, drift and recovery](Plans-State-Drift-and-Recovery.md) · [Ansible: configuration management versus provisioning](Ansible-Configuration-Management-Versus-Provisioning.md) (draft)
+- [Native IaC versus open standards](Native-IaC-vs-Open-Standards-CloudFormation-ARM-Bicep-and-OpenTofu.md) (draft) · [Spacelift from zero](Spacelift-From-Zero.md) · [Build and destroy a stack per service](Build-and-Destroy-Stack-Per-Service.md) · [Environments and promotion](Environments-and-Promotion-Dev-Staging-Production.md) (unbuilt)
 </details>
 <details><summary>Web hosting (5)</summary>
 
@@ -60,7 +61,7 @@ file does not match the manifest. -->
 - [WordPress at scale: CDN, WAF, caching and CI](WordPress-at-Scale-CDN-WAF-and-CI.md) · [Autoscaling and elasticity](Autoscaling-and-Elasticity-Scale-Out-Targets-Cooldowns-and-Cost-Caps.md) (draft)
 </details>
 
-- [Full list (37)](Contents.md#track-1-foundations)
+- [Full list (55)](Contents.md#track-1-foundations)
 </details>
 <details><summary><b>Security tools and threat modeling</b> (8)</summary>
 
@@ -77,19 +78,14 @@ file does not match the manifest. -->
 
 - [Full list (8)](Contents.md#security-tools-and-threat-modeling)
 </details>
-<details><summary><b>Track 2: Defend and detect</b> (38)</summary>
+<details><summary><b>Track 2: Defend and detect</b> (46)</summary>
 
+- [Deception and honeypots](Deception-and-Honeypots-Start-Here.md)
 <details><summary>Network and host defense (9)</summary>
 
-- [Packet filters compared](Packet-Filters-Compared-iptables-nftables-ufw-pf.md) · [IDS and IPS: Snort and Suricata](IDS-and-IPS-Snort-and-Suricata.md) · [File integrity and alerting](File-Integrity-and-Alerting-Tripwire-AIDE-Wazuh.md) · [Rate limiting at every layer](Rate-Limiting-at-Every-Layer.md)
-- [Plan for failure: blast radius and assuming breach](Plan-for-Failure-Blast-Radius-and-Assuming-Breach.md) · [Attack surface: list, shrink, measure](Attack-Surface-List-Shrink-Measure.md) (draft) · [Attack surface map: layer by layer](Attack-Surface-Map-Layer-by-Layer.md) (draft)
-- [The DMZ and hardening an internet-facing host](The-DMZ-and-Hardening-a-Host-That-Faces-the-Internet.md) (draft) · [DMZ hardening checklist](DMZ-Hardening-Checklist.md) (draft)
-</details>
-<details><summary>Deception and honeypots (11)</summary>
-
-- [Deception and honeypots: start here](Deception-and-Honeypots-Start-Here.md) · [What deception is](Deception-and-Honeypots-What-Deception-Is.md) (est. steps) · [Deception safety and law](Deception-and-Honeypots-Safety-and-Law.md) (est. steps) · [Plant a canary token](Deception-and-Honeypots-Plant-a-Canary.md) · [Honeyfiles on a host you own](Deception-and-Honeypots-Honeyfiles-on-Your-Host.md)
-- [Deception alerts in the SIEM](Deception-and-Honeypots-Alerts-in-the-SIEM.md) · [Design a honeynet](Deception-and-Honeypots-Design-a-Honeynet.md) · [T-Pot at home](Deception-and-Honeypots-T-Pot-at-Home.md) (est. steps) · [Anatomy of a cloud honeypot](Deception-and-Honeypots-Cloud-Sensor-Anatomy.md) (est. steps) · [Cloud Cowrie for a weekend](Deception-and-Honeypots-Cloud-Cowrie-Weekend.md) (est. steps)
-- [Read what arrived: Cowrie logs](Deception-and-Honeypots-Read-the-Sensor-Logs.md)
+- [Packet filters compared](Packet-Filters-Compared-iptables-nftables-ufw-pf.md) · [IDS and IPS](IDS-and-IPS-Snort-and-Suricata.md) · [File integrity and alerting](File-Integrity-and-Alerting-Tripwire-AIDE-Wazuh.md) · [Rate limiting at every layer](Rate-Limiting-at-Every-Layer.md) · [Plan for failure: blast radius and assuming breach](Plan-for-Failure-Blast-Radius-and-Assuming-Breach.md)
+- [Attack surface: list, shrink, measure](Attack-Surface-List-Shrink-Measure.md) (draft) · [Attack surface map: layer by layer](Attack-Surface-Map-Layer-by-Layer.md) (draft) · [The DMZ and hardening an internet-facing host](The-DMZ-and-Hardening-a-Host-That-Faces-the-Internet.md) (draft)
+- [DMZ hardening checklist](DMZ-Hardening-Checklist.md) (draft)
 </details>
 <details><summary>Detection and monitoring (14)</summary>
 
@@ -107,7 +103,7 @@ file does not match the manifest. -->
 - [Open firmware and trustworthy hardware](Open-Firmware-and-Trustworthy-Hardware-coreboot-Heads-Nitrokey-and-Vendors-That-Ship-the-Intel-ME-Disabled.md) (draft)
 </details>
 
-- [Full list (38)](Contents.md#track-2-defend-and-detect)
+- [Full list (46)](Contents.md#track-2-defend-and-detect)
 </details>
 <details><summary><b>Track 3: Privacy, anonymity and cryptocurrency</b> (20)</summary>
 
@@ -148,14 +144,8 @@ file does not match the manifest. -->
 
 - [Full list (9)](Contents.md#track-4-grc-and-law)
 </details>
-<details><summary><b>Track 5: Build and operate</b> (32)</summary>
+<details><summary><b>Track 5: Other clouds and enterprise practice</b> (16)</summary>
 
-<details><summary>Stage guides and design (12)</summary>
-
-- [Fork, private stacks, the pipeline](Fork-Private-Stacks-and-the-Pipeline.md) · [Labs: break it on purpose](Labs-Break-It-on-Purpose.md) · [Build it: zero accounts to stage 1](Build-It-From-Zero-Accounts-to-Stage-1.md) · [Variables, tfvars and secrets](Variables-Tfvars-and-Secrets.md) · [Teardown checklist](Teardown-Checklist.md)
-- [Self-hosting: when and why, with SearXNG](Self-Hosting-When-and-Why-with-SearXNG-as-the-Worked-Example.md) (draft) · [Twingate service accounts in CAH](Twingate-Service-Accounts-in-CAH.md) · [Zero trust at home: two connectors and failover](Zero-Trust-at-Home-Two-Connectors-and-Failover.md)
-- [Why not private droplets (yet)](Why-Not-Private-Droplets-Yet.md) (draft) · [Why I picked these tools](Why-I-Picked-These-Tools.md) · [From commit to pipeline](From-Commit-to-Pipeline.md) · [Trace one change end to end](Trace-One-Change-End-to-End.md)
-</details>
 <details><summary>Other clouds (10)</summary>
 
 - [Why the clouds differ](Why-the-Clouds-Differ.md) (draft) · [AWS: account preparation](Provider-AWS-Account-Preparation.md) (draft) · [AWS: the same four pieces](Provider-AWS-The-Same-Four-Pieces.md) (draft) · [AWS: where the money goes](Provider-AWS-Cost-Lesson.md) (draft)
@@ -167,14 +157,25 @@ file does not match the manifest. -->
 - [Enterprise networks: campus, branch, data center, cloud](Enterprise-Networks-Campus-Branch-Datacenter-Cloud.md) · [Enterprise infrastructure differences](Enterprise-Infrastructure-Differences.md) · [Enterprise change management (not used here)](Enterprise-Change-Management-for-Beginners.md)
 - [Enterprise identity and secrets at scale](Enterprise-Identity-and-Secrets-at-Scale.md) · [Working in a company: tickets, change, on-call, documentation](Working-in-a-Company-Tickets-Change-On-Call-and-Documentation.md) · [Careers, roles and what to learn next](Careers-Roles-and-What-to-Learn-Next.md)
 </details>
+
+- [Full list (16)](Contents.md#track-5-other-clouds-and-enterprise-practice)
+</details>
+<details><summary><b>How this project runs</b> (16)</summary>
+
+<details><summary>Stage guides and design (12)</summary>
+
+- [Fork, private stacks, the pipeline](Fork-Private-Stacks-and-the-Pipeline.md) · [Labs: break it on purpose](Labs-Break-It-on-Purpose.md) · [Build it: zero accounts to stage 1](Build-It-From-Zero-Accounts-to-Stage-1.md) · [Variables, tfvars and secrets](Variables-Tfvars-and-Secrets.md) · [Teardown checklist](Teardown-Checklist.md)
+- [Self-hosting: when and why, with SearXNG](Self-Hosting-When-and-Why-with-SearXNG-as-the-Worked-Example.md) (draft) · [Twingate service accounts in CAH](Twingate-Service-Accounts-in-CAH.md) · [Zero trust at home: two connectors and failover](Zero-Trust-at-Home-Two-Connectors-and-Failover.md)
+- [Why not private droplets (yet)](Why-Not-Private-Droplets-Yet.md) (draft) · [Why I picked these tools](Why-I-Picked-These-Tools.md) · [From commit to pipeline](From-Commit-to-Pipeline.md) · [Trace one change end to end](Trace-One-Change-End-to-End.md)
+</details>
 <details><summary>Project process (4)</summary>
 
 - [How this project is planned](How-This-Project-Is-Planned.md) · [Project status](Project-Status.md) · [Repository growth](Repository-Growth.md) · [Screenshots policy](Screenshots-Policy.md)
 </details>
 
-- [Full list (32)](Contents.md#track-5-build-and-operate)
+- [Full list (16)](Contents.md#how-this-project-runs)
 </details>
-<details><summary><b>Reference</b> (8)</summary>
+<details><summary><b>Reference</b> (18)</summary>
 
 - [Glossary](Glossary.md)
 - [Settings reference](Settings-Reference.md)
@@ -184,5 +185,5 @@ file does not match the manifest. -->
 - [Secrets runbook](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/spacelift-secrets.md)
 - [Stage 0 guide](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/stages/00-foundation.md)
 - [Stage 1 guide](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/stages/01-access.md)
-- [Full list (8)](Contents.md#reference)
+- [Full list (18)](Contents.md#reference)
 </details>

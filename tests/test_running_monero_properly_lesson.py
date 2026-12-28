@@ -14,6 +14,8 @@ import json
 import re
 from pathlib import Path
 
+from wikitext import glossary_text, nav_text
+
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "docs" / "wiki"
 NAME = "Running-Monero-Properly-Hardware-Wallet-Qubes-and-Whonix-Offline-Wallet-and-PiNodeXMR"
@@ -277,9 +279,9 @@ def test_the_page_links_the_four_siblings_and_the_lessons_it_depends_on():
 
 
 def test_the_lesson_is_registered_in_contents_reading_order_and_nav():
-    nav = (WIKI / "_nav.yaml").read_text(encoding="utf-8")
+    nav = nav_text(WIKI)
     assert f"page: {NAME}," in nav
-    for special in ("Contents.md", "Reading-Order.md", "Home.md", "_Sidebar.md"):
+    for special in ("Contents.md", "Reading-Order.md", "_Sidebar.md"):
         assert f"{NAME}.md" in (WIKI / special).read_text(encoding="utf-8"), special
     line = next(row for row in nav.splitlines() if f"page: {NAME}," in row)
     assert 'status: "draft"' in line, "the banner says unverified draft"
@@ -291,7 +293,7 @@ def test_glossary_rows_point_at_real_headings_and_no_term_is_defined_twice():
     anchors = set()
     rows = 0
     terms = []
-    for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines():
+    for line in glossary_text(WIKI).splitlines():
         if line.startswith("| **"):
             terms.append(line.split("**")[1].strip().lower())
         if f"{NAME}.md" in line:
@@ -302,7 +304,7 @@ def test_glossary_rows_point_at_real_headings_and_no_term_is_defined_twice():
     # tests/test_glossary_terms.py bars every repeated term; this page must not add a second row for any term it defines.
     mine = [
         line.split("**")[1].strip().lower()
-        for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines()
+        for line in glossary_text(WIKI).splitlines()
         if line.startswith("| **") and f"{NAME}.md" in line
     ]
     assert len(mine) == rows

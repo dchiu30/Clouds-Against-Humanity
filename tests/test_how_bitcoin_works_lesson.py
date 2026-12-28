@@ -16,6 +16,8 @@ import struct
 from decimal import Decimal
 from pathlib import Path
 
+from wikitext import glossary_text, nav_text
+
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "docs" / "wiki"
 NAME = "How-Bitcoin-Works-Keys-UTXOs-Mining-and-Why-It-Is-Pseudonymous-and-Traceable"
@@ -254,9 +256,9 @@ def test_the_page_links_the_existing_lessons_and_names_the_siblings_correctly():
 
 
 def test_the_lesson_is_registered_in_contents_reading_order_and_nav():
-    nav = (WIKI / "_nav.yaml").read_text(encoding="utf-8")
+    nav = nav_text(WIKI)
     assert f"page: {NAME}," in nav
-    for special in ("Contents.md", "Reading-Order.md", "Home.md", "_Sidebar.md"):
+    for special in ("Contents.md", "Reading-Order.md", "_Sidebar.md"):
         assert f"{NAME}.md" in (WIKI / special).read_text(encoding="utf-8"), special
     line = next(row for row in nav.splitlines() if f"page: {NAME}," in row)
     assert 'status: "draft"' in line, "the banner says unverified draft"
@@ -266,7 +268,7 @@ def test_glossary_rows_point_at_real_headings():
     heads = headings(text())
     anchors = set()
     rows = 0
-    for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines():
+    for line in glossary_text(WIKI).splitlines():
         if f"{NAME}.md" in line:
             rows += 1
             anchors.update(re.findall(rf"{NAME}\.md#([a-z0-9-]+)", line))

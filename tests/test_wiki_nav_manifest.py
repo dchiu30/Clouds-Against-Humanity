@@ -2,7 +2,7 @@
 """The wiki navigation manifest, Contents page and sidebar (issue #249).
 
 What is proved:
-- every wiki page is in docs/wiki/_nav.yaml exactly once, and every entry names a page that
+- every wiki page is in docs/wiki/_nav/ exactly once, and every entry names a page that
   exists (no orphans, no dead entries, no duplicates);
 - Contents.md and _Sidebar.md are exactly what gen_wiki_nav.py renders, so they are
   reproducible and --check passes on the committed files;
@@ -26,6 +26,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import gen_wiki_nav as gwn
+from wikitext import nav_text
 
 WIKI = ROOT / "docs" / "wiki"
 SIDEBAR_LINE_BUDGET = 230
@@ -90,7 +91,8 @@ def test_the_special_pages_are_not_listed():
 def test_the_manifest_has_the_themes_the_issue_asks_for():
     # Issue #416: the theme groups became topic tracks, so a theme is now a group title or a subgroup title.
     m = manifest()
-    subgroups = [e["subgroup"] for pages in m["pages"].values() for e in pages if e.get("subgroup")]
+    # A series (issue #559) names a theme too: the deception lessons are one series, one sidebar line.
+    subgroups = [e[k] for pages in m["pages"].values() for e in pages for k in ("subgroup", "series") if e.get(k)]
     titles = " ".join([g["title"].lower() for g in gwn.groups_of(m)] + [s.lower() for s in subgroups])
     for theme in (
         "start here", "core path", "os and linux", "networking", "identity and secrets",
@@ -123,7 +125,7 @@ def test_pages_that_call_themselves_unverified_drafts_are_marked_draft():
 
 
 def test_no_em_dashes_or_british_spellings_in_the_manifest():
-    text = (WIKI / "_nav.yaml").read_text()
+    text = nav_text(WIKI)
     assert "—" not in text and "–" not in text
     for word in ("defence", "colour", "behaviour", "licence", "analyse", "organise", "centre", "catalogue"):
         assert word not in text.lower(), word
@@ -251,8 +253,8 @@ def test_the_publisher_copies_the_generated_pages_unchanged_in_kind():
     script = (ROOT / "scripts" / "gen-wiki.sh").read_text()
     assert publish_loop_head(script).startswith('for page in "$pages_src"/*.md')
     assert pages_src_assignments(script) == ["pages_src=$src", "pages_src=$stage"]
-    assert '--publish-to "$stage"' in script and '[ -f "$src/_nav.yaml" ]' in script
-    assert not (WIKI / "_nav.yaml").name.endswith(".md")
+    assert '--publish-to "$stage"' in script and '[ -d "$src/_nav" ]' in script
+    assert (WIKI / "_nav" / "index.yaml").is_file() and not (WIKI / "_nav.yaml").exists()
 
 
 def test_the_publish_loop_check_bites():
@@ -320,10 +322,26 @@ def test_each_added_page_adds_exactly_one_sidebar_line_and_is_listed():
         assert f"](Extra{i}.md)" in sidebar
 
 
+def series_followers(m: dict, gid: str | None = None) -> set[str]:
+    """Pages folded into an earlier page of their series (issue #559): the sidebar shows one line per series."""
+    out: set[str] = set()
+    for g in gwn.groups_of(m):
+        if gid not in (None, g["id"]):
+            continue
+        seen: set[str] = set()
+        for e in gwn.entries(m, g["id"]):
+            name = e.get("series")
+            if name and name in seen:
+                out.add(e["page"])
+            elif name:
+                seen.add(name)
+    return out
+
+
 def unlisted_in_sidebar(sidebar: str, m: dict) -> list[str]:
-    """Every manifest page (and outside link) the sidebar text does not link."""
+    """Every manifest page (and outside link) the sidebar text does not link; a series is one line."""
     listed = set(PAGE_LINK.findall(sidebar))
-    missing = sorted(set(gwn.all_page_names(m)) - listed)
+    missing = sorted(set(gwn.all_page_names(m)) - listed - series_followers(m))
     for links in (m.get("links") or {}).values():
         missing += [e["url"] for e in links if e["url"] not in sidebar]
     return missing
@@ -361,7 +379,7 @@ def test_the_sidebar_links_each_page_of_each_group_once_plus_the_full_list():
     shown = [g for g in gwn.groups_of(m) if g["id"] != gwn.TOP_GROUP]
     assert len(blocks) == len(shown) >= MIN_SIDEBAR_GROUPS
     for group, block in zip(shown, blocks, strict=True):
-        expected = len(gwn.entries(m, group["id"])) + len(gwn.link_entries(m, group["id"]))
+        expected = len(gwn.entries(m, group["id"])) - len(series_followers(m, group["id"])) + len(gwn.link_entries(m, group["id"]))
         assert len(LINK_ANY.findall(block)) == expected + 1, f"{group['id']}: links do not match {expected} pages (+ the Full list link)"
 
 
@@ -535,7 +553,7 @@ def test_the_committed_manifest_marks_key_pages():
 
 # -- the Home page map (issue #378) -----------------------------------------------------------
 
-HOME_SIZE_BUDGET = 100_000  # bytes; our own cap (the wiki docs state no size limit for a page), well under any render limit
+HOME_SIZE_BUDGET = 18_000  # bytes; our own cap, about 400 above the real 17.6 KB so growth is caught. Home was 61 KB when it repeated every page; it now points at Contents instead
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$", re.MULTILINE)
 
 
@@ -548,23 +566,62 @@ def map_region(text: str) -> str:
     return text.split(gwn.HOME_BEGIN, 1)[1].split(gwn.HOME_END, 1)[0]
 
 
-def pages_missing_from_home_map(text: str, m: dict) -> list[str]:
-    """Manifest pages that the generated map region of a Home text does not link."""
-    linked = set(PAGE_LINK.findall(map_region(text)))
+def contents_text() -> str:
+    return (WIKI / "Contents.md").read_text(encoding="utf-8")
+
+
+def pages_missing_from_contents(text: str, m: dict) -> list[str]:
+    """Manifest pages that a Contents text does not link in a table row. Contents carries the guarantee
+    that every page is reachable from one place; Home no longer lists them all."""
+    linked = {mt.group(1) for line in text.splitlines() if line.startswith("|") for mt in PAGE_LINK.finditer(line)}
     return sorted(set(gwn.all_page_names(m)) - linked)
 
 
-def test_home_lists_every_manifest_page_in_its_map():
-    region = map_region(home_text())
-    assert PAGE_LINK.findall(region), "the guard collected no links from the Home map"
-    assert pages_missing_from_home_map(home_text(), manifest()) == []
+def test_contents_lists_every_manifest_page():
+    assert PAGE_LINK.findall(contents_text()), "the guard collected no links from Contents"
+    assert pages_missing_from_contents(contents_text(), manifest()) == []
 
 
-def test_the_home_map_check_bites_when_a_page_is_missing():
+def test_the_contents_check_bites_when_a_page_is_missing():
     m = manifest()
     victim = gwn.entries(m, "foundations")[0]["page"]
-    cut = "\n".join(line for line in home_text().splitlines() if not (f"]({victim}.md)" in line and line.startswith(("- ", "1. ", "2. "))))
-    assert pages_missing_from_home_map(cut, m) == [victim]
+    cut_text = "\n".join(line for line in contents_text().splitlines() if not (line.startswith("|") and f"]({victim}.md)" in line))
+    assert pages_missing_from_contents(cut_text, m) == [victim]
+
+
+def test_a_page_missing_from_the_manifest_still_fails_the_check(tmp_path):
+    wiki = tmp_path / "docs" / "wiki"
+    wiki.mkdir(parents=True)
+    import yaml
+    m = minimal()
+    m["pages"]["start"].append({"page": "Contents", "title": "Contents", "audience": "everyone", "desc": "Index."})
+    (wiki / "_nav.yaml").write_text(yaml.safe_dump(m))
+    for name in ("One", "Apple", "Berry", "Contents", "Extra"):
+        (wiki / f"{name}.md").write_text(f"# {name}\n")
+    (wiki / "Home.md").write_text(f"# Home\n\n{gwn.HOME_BEGIN}\n{gwn.HOME_END}\n")
+    assert gwn.main(["--root", str(tmp_path)]) == 1  # Extra is on disk but not in the manifest: refused
+
+
+def test_home_map_does_not_repeat_the_page_lists():
+    m = manifest()
+    region = map_region(home_text())
+    linked = set(PAGE_LINK.findall(region))
+    wanted = {r["page"] for r in m["readers"]} | {r["page"] for r in m["goals"]} | {"Contents"}
+    assert linked == wanted, sorted(linked ^ wanted)
+    assert len(linked) < len(gwn.all_page_names(m)) / 5, "Home lists far fewer pages than the wiki has"
+    titles = {g["title"] for g in gwn.groups_of(m)}
+    assert not [mt.group(2) for mt in HEADING.finditer(region) if mt.group(2) in titles], "a per-group page list is back in Home"
+    assert "Every page, by theme" not in home_text()
+    assert region.rstrip().splitlines()[-1].startswith("All ") and "(Contents.md)" in region.rstrip().splitlines()[-1]
+
+
+def test_the_home_map_check_bites_if_a_group_list_comes_back():
+    m = manifest()
+    group = gwn.groups_of(m)[2]
+    entry = gwn.entries(m, group["id"])[0]
+    sneaked = home_text().replace(gwn.HOME_END, f"### {group['title']}\n\n- [{entry['title']}]({entry['page']}.md): {entry['desc']}\n\n{gwn.HOME_END}")
+    assert gwn.apply_home_map(sneaked, gwn.render_home_map(m)) != sneaked  # check mode would flag it
+    assert [mt.group(2) for mt in HEADING.finditer(map_region(sneaked)) if mt.group(2) == group["title"]]
 
 
 def test_home_matches_what_the_generator_renders_between_the_markers():
@@ -573,31 +630,27 @@ def test_home_matches_what_the_generator_renders_between_the_markers():
     assert gwn.apply_home_map(text, gwn.render_home_map(m)) == text
 
 
-def test_home_map_groups_are_the_contents_groups_in_the_same_order():
+def test_contents_groups_are_the_manifest_groups_in_the_same_order():
     m = manifest()
-    contents = [line[3:] for line in (WIKI / "Contents.md").read_text().splitlines() if line.startswith("## ") and line != "## Groups"]
-    in_home = [mt.group(2) for mt in HEADING.finditer(map_region(home_text())) if mt.group(1) == "###" and mt.group(2) in contents]
-    assert in_home == contents == [g["title"] for g in gwn.groups_of(m)]
+    contents = [line[3:] for line in contents_text().splitlines() if line.startswith("## ") and line != "## Groups"]
+    assert contents == [g["title"] for g in gwn.groups_of(m)]
 
 
-def test_home_map_gives_every_page_its_manifest_description_and_status():
-    region = map_region(home_text())
+def test_contents_gives_every_page_its_manifest_description_and_status():
+    lines = contents_text().splitlines()
     for pages in manifest()["pages"].values():
         for e in pages:
-            row = re.compile(rf"^(- |\d+\. )\[[^\]]*\]\({e['page']}\.md\)")
-            line = next((ln for ln in region.splitlines() if row.match(ln)), None)
+            row = re.compile(rf"^\| (\d+ \| )?\[[^\]]*\]\({e['page']}\.md\) \|")
+            line = next((ln for ln in lines if row.match(ln)), None)
             assert line is not None, e["page"]
-            assert line.endswith(f": {e['desc']}"), e["page"]
-            if "status" in e:
-                assert f"]({e['page']}.md) ({e['status']}): " in line, e["page"]
-            else:
-                assert f"]({e['page']}.md): " in line, e["page"]
+            assert f" | {e['desc']} | " in line, e["page"]
+            assert line.endswith(f" | {e.get('status', '')} |"), e["page"]
 
 
-def test_home_map_includes_the_outside_links_contents_has():
-    region = map_region(home_text())
+def test_contents_includes_the_outside_links():
+    text = contents_text()
     urls = [e["url"] for links in manifest()["links"].values() for e in links]
-    assert urls and all(f"]({u})" in region for u in urls)
+    assert urls and all(f"]({u})" in text for u in urls)
 
 
 def test_home_names_a_start_here_page_for_every_kind_of_reader():
@@ -651,13 +704,14 @@ def test_missing_misordered_or_repeated_markers_are_refused(text):
         gwn.apply_home_map(text, "x")
 
 
-def test_a_new_manifest_page_lands_in_the_home_map():
+def test_a_new_manifest_page_lands_in_contents_and_not_in_the_home_map():
     m = minimal()
     m["pages"]["ref"].append({"page": "Zed", "title": "Zed", "audience": "everyone", "desc": "The last page."})
-    block = gwn.render_home_map(m)
-    assert "- [Zed](Zed.md): The last page." in block
-    assert "1. [One](One.md): The first page." in block
-    assert "- [Berry](Berry.md) (draft): Another page." in block
+    contents = gwn.render_contents(m)
+    assert "| [Zed](Zed.md) | The last page. | everyone |  |" in contents
+    assert "| 1 | [One](One.md) | The first page. | newcomer |  |" in contents
+    assert "| [Berry](Berry.md) | Another page. | builder | draft |" in contents
+    assert "Zed" not in gwn.render_home_map(m)
 
 
 def test_a_stale_or_unmarked_home_is_refused_by_check(tmp_path):
@@ -666,6 +720,7 @@ def test_a_stale_or_unmarked_home_is_refused_by_check(tmp_path):
     import yaml
     m = minimal()
     m["pages"]["start"].append({"page": "Contents", "title": "Contents", "audience": "everyone", "desc": "Index."})
+    m["goals"] = [{"who": "Anyone", "page": "Berry"}]  # Home links the goal pages, so the stale edit below has a link to change
     (wiki / "_nav.yaml").write_text(yaml.safe_dump(m))
     for name in ("One", "Apple", "Berry", "Contents"):
         (wiki / f"{name}.md").write_text(f"# {name}\n")
@@ -904,16 +959,21 @@ TRACKS = {
         ),
     ),
     "build": (
-        "Track 5: Build and operate",
+        "Track 5: Other clouds and enterprise practice",
         (
-            "Fork-Private-Stacks", "Labs-Break-It", "Build-It-From-Zero", "Teardown-Checklist", "From-Commit-to-Pipeline",
             "Why-the-Clouds-Differ", "Provider-AWS-Account", "Provider-Azure-Account", "Provider-GCP-Account",
             "Enterprise-Networks", "Enterprise-Change-Management", "Working-in-a-Company", "Careers-Roles",
-            "How-This-Project-Is-Planned", "Project-Status", "Repository-Growth", "Screenshots-Policy",
         ),
     ),
 }
 TRACK_ORDER = ["foundations", "tools", "defend", "privacy", "grc", "build"]
+
+
+def _series_leader(m: dict, gid: str, page: str) -> str | None:
+    """The first page of the series that `page` belongs to (issue #562), or None when it is in no series."""
+    rows = gwn.entries(m, gid)
+    name = next((e.get("series") for e in rows if e["page"] == page), None)
+    return next((e["page"] for e in rows if name and e.get("series") == name), None)
 
 
 def track_problems(m: dict) -> list[str]:
@@ -932,6 +992,9 @@ def track_problems(m: dict) -> list[str]:
         names = [e["page"] for e in gwn.entries(m, gid)]
         for prefix in prefixes:
             hits = [n for n in names if n.startswith(prefix)]
+            # The later parts of a split lesson are not a second page: drop a hit whose series leader is also a hit.
+            followers = series_followers(m, gid)
+            hits = [n for n in hits if not (n in followers and _series_leader(m, gid, n) in hits)]
             if len(hits) != 1:
                 problems.append(f"{gid}: {prefix} matches {len(hits)} pages")
     return problems
@@ -939,11 +1002,64 @@ def track_problems(m: dict) -> list[str]:
 
 def test_the_five_topic_tracks_exist_with_the_pages_the_brief_names():
     m = manifest()
-    assert sum(len(prefixes) for _, prefixes in TRACKS.values()) >= 70, "the guard collected too few page names"
+    assert sum(len(prefixes) for _, prefixes in TRACKS.values()) >= 55, "the guard collected too few page names"
     assert track_problems(m) == []
     order = [g["id"] for g in gwn.groups_of(m)]
     assert [i for i in order if i in TRACK_ORDER] == TRACK_ORDER
     assert order.index("core") < order.index("foundations")  # the core path stays the first block
+
+
+RUNS_PAGES = (
+    "Fork-Private-Stacks-and-the-Pipeline", "Labs-Break-It-on-Purpose", "Build-It-From-Zero-Accounts-to-Stage-1",
+    "Variables-Tfvars-and-Secrets", "Teardown-Checklist",
+    "Self-Hosting-When-and-Why-with-SearXNG-as-the-Worked-Example", "Twingate-Service-Accounts-in-CAH",
+    "Zero-Trust-at-Home-Two-Connectors-and-Failover", "Why-Not-Private-Droplets-Yet", "Why-I-Picked-These-Tools",
+    "From-Commit-to-Pipeline", "Trace-One-Change-End-to-End", "How-This-Project-Is-Planned", "Project-Status",
+    "Repository-Growth", "Screenshots-Policy",
+)
+
+
+def runs_problems(m: dict) -> list[str]:
+    """Every way the `runs` group (issue #560) is not an unnumbered, non-track group between the tracks and Reference."""
+    problems = []
+    order = [g["id"] for g in gwn.groups_of(m)]
+    if "runs" not in order:
+        return ["no runs group"]
+    group = next(g for g in gwn.groups_of(m) if g["id"] == "runs")
+    if group["title"] != "How this project runs":
+        problems.append(f"runs title {group['title']!r}")
+    if group.get("numbered") or group.get("track"):
+        problems.append("runs must not be numbered or a track")
+    if not order.index("build") < order.index("runs") < order.index("reference"):
+        problems.append("runs must sit after build and before reference")
+    names = [e["page"] for e in gwn.entries(m, "runs")]
+    if names != list(RUNS_PAGES):
+        problems.append(f"runs pages differ: {sorted(set(names) ^ set(RUNS_PAGES))}")
+    return problems
+
+
+def test_the_runs_group_sits_after_track_five_and_before_reference_with_sixteen_pages():
+    m = manifest()
+    assert len(RUNS_PAGES) == 16
+    assert runs_problems(m) == []
+
+
+def test_the_runs_check_bites_when_the_group_moves_or_loses_a_page():
+    m = manifest()
+    m["pages"]["runs"].pop()
+    assert any(p.startswith("runs pages differ") for p in runs_problems(m))
+    m = manifest()
+    groups = m["groups"]
+    runs = next(g for g in groups if g["id"] == "runs")
+    groups.remove(runs)
+    groups.insert(0, runs)
+    assert any("after build and before reference" in p for p in runs_problems(m))
+    m = manifest()
+    next(g for g in m["groups"] if g["id"] == "runs")["title"] = "Runs"
+    assert any(p.startswith("runs title") for p in runs_problems(m))
+    m = manifest()
+    next(g for g in m["groups"] if g["id"] == "runs")["numbered"] = True
+    assert "runs must not be numbered or a track" in runs_problems(m)
 
 
 def test_the_track_check_bites_when_a_page_or_a_track_is_missing():
@@ -995,9 +1111,9 @@ def test_each_track_is_numbered_in_contents_and_home_and_folded_in_the_sidebar()
     titles = {gid: t for gid, (t, _) in TRACKS.items()}
     for gid, title in titles.items():
         first = gwn.entries(m, gid)[0]
-        assert f"## {title}\n" in contents and f"### {title}\n" in home
+        assert f"## {title}\n\n{gwn.quality_line(m, gid)}\n" in contents and f"### {title}\n" not in home
         assert f"| 1 | [{first['title']}]({first['page']}.md)" in contents
-        assert f"1. [{first['title']}]({first['page']}.md)" in home
+        assert f"[{first['title']}]({first['page']}.md) ({gwn.quality_line(m, gid)})" in home
         block = sidebar.split(f"<summary><b>{title}</b>", 1)[1].split("(Contents.md#", 1)[0]
         assert "<details><summary>" in block, f"{gid}: the sidebar block is not folded into subgroups"
         assert not re.search(r"^\d+\. ", block, flags=re.MULTILINE), f"{gid}: sidebar rows should not be numbered"
@@ -1065,3 +1181,194 @@ def test_the_goals_list_is_validated():
     assert any("goals:" in p for p in gwn.validate(m, MINIMAL_PAGES))
     del m["goals"]
     assert "by topic track and by goal" not in gwn.render_home_map(m)
+
+
+# -- the directory manifest and the series field (issue #559) ------------------------------------
+
+
+def write_nav_dir(wiki: Path, m: dict) -> None:
+    """Write a manifest the way docs/wiki/_nav/ holds it: index.yaml plus one page list per group."""
+    import yaml
+
+    nav = wiki / "_nav"
+    nav.mkdir(parents=True)
+    index = {k: v for k, v in m.items() if k != "pages"}
+    (nav / "index.yaml").write_text(yaml.safe_dump(index), encoding="utf-8")
+    for gid, listed in m["pages"].items():
+        (nav / f"{gid}.yaml").write_text(yaml.safe_dump(listed), encoding="utf-8")
+
+
+def series_manifest() -> dict:
+    m = minimal()
+    m["groups"].append({"id": "trk", "title": "A track", "order": "curated", "numbered": True, "track": True})
+    row = {"audience": "builder", "desc": "A part."}
+    m["pages"]["trk"] = [
+        {"page": "Solo", "title": "Solo", **row},
+        {"page": "P1", "title": "Part one", "series": "The series", "status": "draft", **row},
+        {"page": "P2", "title": "Part two", "series": "The series", **row},
+        {"page": "P3", "title": "Part three", "series": "The series", **row},
+        {"page": "Last", "title": "Last", **row},
+    ]
+    return m
+
+
+SERIES_PAGES = MINIMAL_PAGES | {"Solo", "P1", "P2", "P3", "Last"}
+
+
+def test_the_directory_loader_reads_index_plus_one_file_per_group(tmp_path):
+    wiki = tmp_path / "docs" / "wiki"
+    m = minimal()
+    write_nav_dir(wiki, m)
+    loaded = gwn.read_manifest(tmp_path)
+    assert loaded == m
+    assert gwn.validate(loaded, MINIMAL_PAGES) == []
+
+
+def test_the_directory_loader_refuses_a_file_that_is_not_a_group_and_pages_in_the_index(tmp_path):
+    wiki = tmp_path / "docs" / "wiki"
+    write_nav_dir(wiki, minimal())
+    (wiki / "_nav" / "typo.yaml").write_text("- {page: X, title: X}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="typo.yaml"):
+        gwn.read_manifest(tmp_path)
+    (wiki / "_nav" / "typo.yaml").unlink()
+    (wiki / "_nav" / "ref.yaml").write_text("page: not a list\n", encoding="utf-8")
+    with pytest.raises(TypeError):
+        gwn.read_manifest(tmp_path)
+    (wiki / "_nav" / "index.yaml").write_text("groups: []\npages: {}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="pages"):
+        gwn.read_manifest(tmp_path)
+
+
+def test_the_directory_loader_rejects_a_repeated_key_in_a_group_file(tmp_path):
+    wiki = tmp_path / "docs" / "wiki"
+    write_nav_dir(wiki, minimal())
+    (wiki / "_nav" / "ref.yaml").write_text("- {page: X, page: Y}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate key"):
+        gwn.read_manifest(tmp_path)
+
+
+def test_a_series_folds_into_one_sidebar_line_but_contents_and_navigation_keep_every_page():
+    m = series_manifest()
+    assert gwn.validate(m, SERIES_PAGES) == []
+    side = gwn.render_sidebar(m)
+    assert "[The series](P1.md)" in side
+    for gone in ("(P2.md)", "(P3.md)", "Part one", "Part two"):
+        assert gone not in side
+    assert "(draft)" not in side.split("A track")[1]  # the folded line carries no member's status
+    assert "[Solo](Solo.md)" in side and "[Last](Last.md)" in side
+    assert side.index("[Solo]") < side.index("[The series]") < side.index("[Last]")
+    contents = gwn.render_contents(m)
+    for page in ("P1", "P2", "P3"):
+        assert f"({page}.md)" in contents
+    nav = gwn.render_page_nav(m, "P2")
+    assert "Previous: [Part one](P1.md)" in nav["top"] and "Next: [Part three](P3.md)" in nav["top"]
+
+
+def test_a_series_is_pinned_when_any_member_is_pinned_and_without_series_every_page_is_listed():
+    m = series_manifest()
+    m["pages"]["trk"][3]["sidebar"] = True
+    side = gwn.render_sidebar(m)
+    assert side.index("[The series]") < side.index("[Solo]")
+    plain = series_manifest()
+    for e in plain["pages"]["trk"]:
+        e.pop("series", None)
+    flat = gwn.render_sidebar(plain)
+    assert all(f"({p}.md)" in flat for p in ("P1", "P2", "P3"))
+
+
+def test_a_series_must_be_contiguous_and_inside_one_group():
+    m = series_manifest()
+    trk = m["pages"]["trk"]
+    trk[2], trk[4] = trk[4], trk[2]  # P1, Last, P3, Solo..., the series is split by a page without it
+    problems = gwn.validate(m, SERIES_PAGES)
+    assert any("not contiguous" in p and "The series" in p for p in problems), problems
+    m = series_manifest()
+    m["pages"]["ref"][0]["series"] = "The series"
+    problems = gwn.validate(m, SERIES_PAGES)
+    assert any("one group" in p for p in problems), problems
+    m = series_manifest()
+    m["pages"]["trk"][1]["series"] = "bad | name"
+    assert any("series" in p for p in gwn.validate(m, SERIES_PAGES))
+
+
+def test_the_committed_manifest_is_the_directory():
+    assert (WIKI / "_nav" / "index.yaml").is_file() and not (WIKI / "_nav.yaml").exists()
+    group_ids = {g["id"] for g in manifest()["groups"]}
+    assert {p.stem for p in (WIKI / "_nav").glob("*.yaml")} - {"index"} <= group_ids
+
+
+def sorted_group_manifest(rows: list[tuple[str, bool]]) -> dict:
+    """The sorted `ref` group with the given (title, in the series S) rows in file order; page name = title."""
+    m = minimal()
+    m["pages"]["ref"] = [
+        {"page": t, "title": t, "audience": "builder", "desc": "A page.", **({"series": "S"} if in_series else {})}
+        for t, in_series in rows
+    ]
+    return m
+
+
+def contiguity_problems(m: dict) -> list[str]:
+    names = {e["page"] for rows in m["pages"].values() for e in rows}
+    return [p for p in gwn.validate(m, names) if "contiguous" in p]
+
+
+def test_series_contiguity_is_checked_in_display_order_of_a_sorted_group():
+    # Adjacent in the file, split once the group is title-sorted (Aa, Ab, Bb): rejected.
+    split = sorted_group_manifest([("Aa", True), ("Bb", True), ("Ab", False)])
+    assert contiguity_problems(split), "a series split by title sorting must be rejected"
+    # Split in the file, one run once the group is title-sorted (Aa, Bb, Cc): accepted.
+    joined = sorted_group_manifest([("Aa", True), ("Cc", False), ("Bb", True)])
+    assert contiguity_problems(joined) == []
+    # A curated group keeps the file order: the same rows are split there.
+    joined["groups"][2]["order"] = "curated"
+    assert contiguity_problems(joined)
+
+
+# -- the per-group quality line (issue #561) ---------------------------------------------------
+
+
+def counted(entries_: list[dict]) -> str:
+    """The expected quality line, counted independently of the generator."""
+    n = len(entries_)
+    by = {s: sum(1 for e in entries_ if e.get("status") == s) for s in ("draft", "est. steps", "unbuilt")}
+    by = {"verified": sum(1 for e in entries_ if "status" not in e), **by}
+    return f"{n} {'page' if n == 1 else 'pages'}: " + ", ".join(f"{c} {k}" for k, c in by.items() if c)
+
+
+def test_the_quality_line_counts_every_status():
+    m = minimal()
+    m["groups"].append({"id": "trk", "title": "Track X", "order": "curated", "numbered": True, "track": True})
+    statuses = [None, None, "draft", "est. steps", "unbuilt"]
+    m["pages"]["trk"] = [
+        {"page": f"T{i}", "title": f"T{i}", "audience": "learner", "desc": "A track page.", **({"status": s} if s else {})}
+        for i, s in enumerate(statuses)
+    ]
+    assert gwn.quality_line(m, "trk") == "5 pages: 2 verified, 1 draft, 1 est. steps, 1 unbuilt"
+    assert gwn.quality_line(m, "core") == "1 page: 1 verified"  # singular, and statuses with no pages are left out
+    assert gwn.quality_line(m, "ref") == "2 pages: 1 verified, 1 draft"
+    m["pages"]["trk"][0]["status"] = "draft"
+    assert gwn.quality_line(m, "trk") == "5 pages: 1 verified, 2 draft, 1 est. steps, 1 unbuilt"  # computed from the manifest, not stored
+    pages = MINIMAL_PAGES | {f"T{i}" for i in range(5)}
+    assert gwn.validate(m, pages) == []
+    assert "## Track X\n\n5 pages: 1 verified, 2 draft, 1 est. steps, 1 unbuilt\n" in gwn.render_contents(m)
+
+
+def test_contents_and_home_carry_the_counts_of_the_committed_manifest():
+    m = manifest()
+    contents, home = contents_text(), home_text()
+    for g in gwn.groups_of(m):
+        line = counted(gwn.entries(m, g["id"]))
+        assert line == gwn.quality_line(m, g["id"]), g["id"]
+        assert f"## {g['title']}\n\n{line}\n" in contents, g["id"]
+    for gid in TRACKS:
+        first = gwn.entries(m, gid)[0]
+        assert f"[{first['title']}]({first['page']}.md) ({counted(gwn.entries(m, gid))})" in home, gid
+
+
+def test_the_quality_counts_are_not_hand_typed_in_the_generated_text():
+    m = manifest()
+    contents = contents_text()
+    victim = gwn.groups_of(m)[2]
+    entry = gwn.entries(m, victim["id"])[-1]
+    entry["status"] = "unbuilt"  # a manifest edit changes the line, so the committed Contents no longer matches
+    assert gwn.render_contents(m) != contents

@@ -15,7 +15,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from wikitext import page_text
+from wikitext import glossary_text, nav_text, page_text
 
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "docs" / "wiki"
@@ -269,7 +269,7 @@ def test_no_capped_lesson_is_linked():
 
 
 def test_the_lesson_is_registered_right_after_the_opsec_page_with_a_related_list():
-    nav = (WIKI / "_nav.yaml").read_text(encoding="utf-8")
+    nav = nav_text(WIKI)
     lines = nav.splitlines()
     index = next(i for i, row in enumerate(lines) if f"{{page: {NAME}," in row)
     assert f"{{page: {OPSEC}," in lines[index - 1], "the page sits right after the OPSEC page"
@@ -282,7 +282,7 @@ def test_the_lesson_is_registered_right_after_the_opsec_page_with_a_related_list
     assert 3 <= len(names) <= 6 and NAME not in names and len(set(names)) == len(names)
     for n in (BROWSING, OPSEC, MONERO):
         assert n in names, n
-    for special in ("Contents.md", "Reading-Order.md", "Home.md", "_Sidebar.md"):
+    for special in ("Contents.md", "Reading-Order.md", "_Sidebar.md"):
         assert f"{NAME}.md" in (WIKI / special).read_text(encoding="utf-8"), special
 
 
@@ -292,7 +292,7 @@ def test_glossary_rows_point_at_real_headings_and_no_term_is_defined_twice():
     anchors = set()
     terms = []
     mine = []
-    for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines():
+    for line in glossary_text(WIKI).splitlines():
         if line.startswith("| **"):
             terms.append(line.split("**")[1].lower())
             if f"{NAME}.md" in line:

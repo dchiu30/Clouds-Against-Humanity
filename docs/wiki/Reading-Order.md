@@ -1,12 +1,59 @@
 # Reading order
 
+<!-- BEGIN GENERATED PAGE CONTENTS: rewritten from the page's own headings by scripts/gen_wiki_nav.py; edit the headings, not this block -->
+**On this page:**
+
+- [Verified pages first](#verified-pages-first)
+- [Which path is for me](#which-path-is-for-me)
+- [The core path](#the-core-path)
+- [Build it yourself](#build-it-yourself)
+- [Understand the design](#understand-the-design)
+- [Security and threat modeling](#security-and-threat-modeling)
+- [Detection and monitoring](#detection-and-monitoring)
+- [Enterprise context](#enterprise-context)
+- [Other clouds (unverified drafts)](#other-clouds-unverified-drafts)
+- [Reference: look things up](#reference-look-things-up)
+- [Keeping this page honest](#keeping-this-page-honest)
+<!-- END GENERATED PAGE CONTENTS -->
+
 Every path assumes a basic power user: you know how a computer works and have done basic networking ([where zero is](Start-Here-If-You-Are-New.md#where-zero-is)). Pick the row that sounds like you. Every path is a numbered list: read in that order. The tables on this page are the authority. A page's **Next** line follows the core path if the page is on it, and otherwise follows the track that page belongs to (build, security, detection or other clouds); when you are on a different track from a page's Next line, follow the table instead. The first path, the core path, is the one to take if you are unsure; the other paths branch off it.
 
 Looking for one page rather than a path? [Contents](Contents.md) lists every page of the wiki once, grouped by theme, with a line on what it is for.
 
-Past the core path, the rest of the wiki is arranged as five numbered topic tracks, each a reading order on Contents and a folded block in the sidebar: [Track 1: Foundations](Contents.md#track-1-foundations), [Track 2: Defend and detect](Contents.md#track-2-defend-and-detect), [Track 3: Privacy, anonymity and cryptocurrency](Contents.md#track-3-privacy-anonymity-and-cryptocurrency), [Track 4: GRC and law](Contents.md#track-4-grc-and-law) and [Track 5: Build and operate](Contents.md#track-5-build-and-operate). The tables below stay the authority for the paths they list; a page belongs to exactly one track.
+Past the core path, the rest of the wiki is arranged as five numbered topic tracks, each a reading order on Contents and a folded block in the sidebar: [Track 1: Foundations](Contents.md#track-1-foundations), [Track 2: Defend and detect](Contents.md#track-2-defend-and-detect), [Track 3: Privacy, anonymity and cryptocurrency](Contents.md#track-3-privacy-anonymity-and-cryptocurrency), [Track 4: GRC and law](Contents.md#track-4-grc-and-law) and [Track 5: Other clouds and enterprise practice](Contents.md#track-5-other-clouds-and-enterprise-practice). The tables below stay the authority for the paths they list; a page belongs to exactly one track. Beyond the tracks, the unnumbered group [How this project runs](Contents.md#how-this-project-runs) collects the stage guides, design notes and project process pages; it is a collection to dip into, not a numbered reading path.
 
 > **Status honesty.** The pages for DigitalOcean, stages 0 and 1, the labs, the threat model and the settings reference describe things that are built and tested. The pages for AWS, Azure and GCP are **unverified drafts**: written from the vendors' own documentation, not applied in a real account, and labeled that way in their first lines and in the title column below. Stages 3 and 4 are planned, not built. Stage 2 is built on the cloud side and merged but never applied, and the five telemetry pages in the detection path are **unverified drafts**: written from the stage 2 design, and none checked against a real deployment.
+
+## Verified pages first
+
+If you are new, read in this order and stop whenever you have what you came for.
+
+1. **Pages without draft markers: the core path.** None of the 21 pages of [the core path](#the-core-path) carries a draft marker in the manifest (unverified draft, written from reading, or not built). Read it top to bottom before anything else, and check each page's banner for its actual verification status.
+2. **Pages without draft markers: the paths that branch off it.** [Build it yourself](#build-it-yourself), [Security and threat modeling](#security-and-threat-modeling) and [Enterprise context](#enterprise-context) have no draft markers on any page. [Understand the design](#understand-the-design) has none except one page about a planned staging environment. Again, the banner on each page has the last word. [Detection and monitoring](#detection-and-monitoring) is mixed: the first rows say what is and is not built, and most of the rest are marked in the title column.
+3. **Drafts last.** [Other clouds](#other-clouds-unverified-drafts) is ten unverified drafts. Every page of [Track 3: Privacy, anonymity and cryptocurrency](Contents.md#track-3-privacy-anonymity-and-cryptocurrency) is an unverified draft too, and so are most of [Track 4: GRC and law](Contents.md#track-4-grc-and-law) and many of the other track pages. They are useful, and each says what it checked, but treat them as a first read, not as tested.
+
+**Where "verified" and "draft" come from.** I do not grade pages here. Each marker is copied from the page's own status banner into the `status` field of the navigation manifest in `docs/wiki/_nav/` (`draft` for "unverified draft", `est. steps` for steps written from reading and not run, `unbuilt` for something described but not built or not applied). One test checks a narrower thing: every page whose banner begins "unverified draft" carries the `draft` marker in the manifest (it does not check the other two markers, or that a marked page's banner says so). A page with no marker makes none of those claims; it is not a promise that every command was run, so the banner at the top of the page still has the last word. [Contents](Contents.md) shows the marker beside every page. Counts from the manifest on 2026-12-01, out of 210 pages:
+
+| Marker | Pages |
+|---|---|
+| none (no draft marker) | 131 |
+| `draft` (unverified draft) | 68 |
+| `est. steps` (steps written from reading, not run) | 8 |
+| `unbuilt` (describes something not built or not applied) | 3 |
+
+Where the drafts sit, by section of Contents:
+
+| Section | Pages | Marked |
+|---|---|---|
+| Core path | 21 | 0 |
+| Track 1: Foundations | 55 | 15 |
+| Track 2: Defend and detect | 46 | 23 |
+| Track 3: Privacy, anonymity and cryptocurrency | 20 | 20 |
+| Track 4: GRC and law | 9 | 7 |
+| Track 5: Other clouds and enterprise practice | 16 | 10 |
+| Security tools and threat modeling | 8 | 2 |
+| How this project runs | 16 | 2 |
+| Start here and Reference | 19 | 0 |
 
 ## Which path is for me
 
@@ -111,24 +158,24 @@ The exercise page tells you to stop after step 3 and read the threat model only 
 
 ## Detection and monitoring
 
-**Who it is for.** Someone asking how a company would watch this, what the lab does and does not detect today, and how to build a small cloud version of the watching. Rows 3 to 9 are unverified drafts and row 10 is written from reading: written from the design, with the cloud-side stage 2 pieces built and merged but none of it applied or run.
+**Who it is for.** Someone asking how a company would watch this, what the lab does and does not detect today, and how to build a small cloud version of the watching. Rows 3 to 7 and 13 are unverified drafts, rows 2 and 8 describe things that are not applied, row 9 is partly verified against a synthetic lab only, rows 10 and 12 are written from reading, and rows 1, 11 and 14 carry no marker: written from the design, with the cloud-side stage 2 pieces built and merged but none of it applied or run.
 
 **Before you start.** The Threat model (core step 19), because the detection page starts from its residual-risk column. Rows 3 to 7 also lean on Twingate (core step 12) and, for the last one, the cost gate (core step 18).
 
 | # | Page | Read | Checkpoint |
 |---|---|---|---|
 | 1 | [A small example: the enterprise landscape](Small-Example-Enterprise-Landscape.md) | 15 min | You can name what this project is not, and which product class covers each gap. |
-| 2 | [Detection, Wazuh and the landscape](Detection-and-Monitoring-Wazuh-and-the-Landscape.md) | 15 min | For each threat T1 to T14 you can name the log line or event that would show it. |
+| 2 | [Detection, Wazuh and the landscape (nothing applied)](Detection-and-Monitoring-Wazuh-and-the-Landscape.md) | 15 min | For each threat T1 to T14 you can name the log line or event that would show it. |
 | 3 | [Cloud telemetry: what and why (unverified draft)](Cloud-Telemetry-What-and-Why.md) | 10 min | You can sort a fact into log, metric, trace or alert, and say what a NOC, a SOC and a SIEM each is. |
 | 4 | [Multiple sites and identity (unverified draft)](Multiple-Sites-and-Identity.md) | 15 min | You can say why `resource_key` never changes on a live stack and what a second site changes in the cost gate. |
 | 5 | [Telemetry crosses the trust boundary (unverified draft)](Telemetry-Crosses-the-Trust-Boundary.md) | 15 min | You can explain why a one-port resource is not read-only and where the secrets still live. |
 | 6 | [Reading a dashboard as an operator (unverified draft)](Reading-a-Dashboard-as-an-Operator.md) | 15 min | You can say why `absent()` cannot find a silent site and what does. |
 | 7 | [Build your own mini SOC (unverified draft)](Build-Your-Own-Mini-SOC.md) | 20 min | You can fill the cost table for your own ceiling and name what each stage teaches. |
-| 8 | [Stage 2 home-side runbook (unverified draft)](Stage-2-Home-Side-Runbook.md) | 15 min | You can say what must exist at home, with a recorded negative test, before any cloud host sends a log. |
-| 9 | [Grafana dashboards (unverified draft)](Grafana-Dashboards.md) | 10 min | You can say which of the three dashboards answers "is a site up", "is a droplet healthy" and "did anyone log in", and which panels' field names are still UNVERIFIED. |
+| 8 | [Stage 2 home-side runbook (not applied)](Stage-2-Home-Side-Runbook.md) | 15 min | You can say what must exist at home, with a recorded negative test, before any cloud host sends a log. |
+| 9 | [Grafana dashboards (partly verified, synthetic lab only)](Grafana-Dashboards.md) | 10 min | You can say which of the three dashboards answers "is a site up", "is a droplet healthy" and "did anyone log in", and which panels' field names are still UNVERIFIED. |
 | 10 | [Grafana basics from a blank page (written from reading)](Grafana-Basics-From-a-Blank-Page.md) | 25 min | You can say what Save & test does not prove, why the database account must be read-only, and what a pending period is. |
 | 11 | [Lab: a synthetic multi-site monitoring stack](Lab-Demo-Monitoring-Stack.md) | 30 min, hands on | You predicted what a silent site does to each panel, then ran `silent-site` and compared. |
-| 12 | [Wazuh SIEM and data pipelines](Wazuh-SIEM-and-Data-Pipelines.md) | 30 min, hands on | You can name the stage a missing alert points at and you ran the toy pipeline to see an undecoded line raise no error. |
+| 12 | [Wazuh SIEM and data pipelines (written from reading)](Wazuh-SIEM-and-Data-Pipelines.md) | 30 min, hands on | You can name the stage a missing alert points at and you ran the toy pipeline to see an undecoded line raise no error. |
 | 13 | [Network, log and timeline forensics (unverified draft)](Network-Log-and-Timeline-Forensics-Packet-Captures-Logs-and-Plaso.md) | 90 min, hands on | You can hash a capture before touching it, say what a pcap cannot show, fix a five-hour time zone error with `--timezone`, and write a four-line finding that separates observed from inferred. |
 | 14 | [Roadmap](Roadmap.md) | 10 min | You know stage 2 is merged on the cloud side and not applied, and that the home side is not done. |
 
@@ -260,6 +307,8 @@ Not a path. Open these when you need them; every one is linked from the sidebar.
 | [Open firmware and trustworthy hardware](Open-Firmware-and-Trustworthy-Hardware-coreboot-Heads-Nitrokey-and-Vendors-That-Ship-the-Intel-ME-Disabled.md) | "Secure Boot", "TPM", "coreboot", "Heads" or "Intel ME disabled" are only words to you, or a vendor page says "ME disabled" and you want to know which of four things that means. A defend-and-detect side page for any point after [Hashing, encryption and keys](Hashing-Encryption-and-Keys.md); no step is renumbered. About 90 minutes with the free read-only exercises (est.); unverified draft; not counted in the path totals. |
 | [Virtual machines, containers and cloud service models](Virtual-Machines-Containers-and-Cloud-Service-Models.md) | A virtual machine, a container and a "managed service" blur together, or IaaS, PaaS, SaaS, hypervisor or availability zone are only words to you. A foundations side page to [Containers and Docker basics](Containers-and-Docker-Basics.md); read it after that page and [What is the cloud](What-Is-the-Cloud.md), before [How money works in the cloud](How-Money-Works-in-the-Cloud.md); no step is renumbered. About two hours with the free lab (est.); the optional own-account path adds about 45 minutes (est.); not counted in the path totals. |
 | [Kubernetes for beginners: what it adds over Docker and Compose](Kubernetes-for-Beginners-What-It-Adds-Over-Docker-and-Compose.md) | "Pod", "deployment", "control plane" or "Helm" are only words to you, or you want to know what Kubernetes adds over Compose and why stage 3 does not use it. Needs [Containers and Docker basics](Containers-and-Docker-Basics.md) first. About 2 hours with the free kind exercise (est.); unverified draft, no command run; not counted in the path totals. |
+| [Choosing a container engine: Docker, Podman, Kubernetes, Portainer and Cockpit](Choosing-a-Container-Engine-Docker-Podman-Kubernetes-Portainer-Cockpit.md) | You are deciding between Docker and Podman, "rootless", "daemonless" or "Quadlet" are only words to you, or you want to know what Portainer and Cockpit manage and how each is exposed. Needs [Containers and Docker basics](Containers-and-Docker-Basics.md) first; the [Kubernetes lesson](Kubernetes-for-Beginners-What-It-Adds-Over-Docker-and-Compose.md) helps. About 2 hours with the free exercise (est.); unverified draft, no command run; not counted in the path totals. |
+| [Self-hosting AI: Ollama, FrankenLLM, vLLM and the GPU stack](Self-Hosting-AI-Ollama-FrankenLLM-vLLM-and-the-GPU-Stack-PyTorch-CUDA-ROCm-and-Intel.md) | You want to run a language model yourself and "VRAM", "KV cache", "CUDA", "ROCm", "vLLM" or "quantization" are only words to you, or you want to know what an assistant may and may not be trusted with when you set it up. Needs [Containers and Docker basics](Containers-and-Docker-Basics.md) first; read [Self-hosting: when and why](Self-Hosting-When-and-Why-with-SearXNG-as-the-Worked-Example.md) before it. About 3 hours with the free exercise in a throwaway VM (est.); unverified draft, no command run; not counted in the path totals. |
 | [Autoscaling and elasticity](Autoscaling-and-Elasticity-Scale-Out-Targets-Cooldowns-and-Cost-Caps.md) | "Autoscaling", "scale out", "cooldown", "flapping", "health check", "scale to zero" or "HPA" are only words to you, or you want to know why stage 3 is one droplet and what would change if it were not. A foundations side page read after [Containers and Docker basics](Containers-and-Docker-Basics.md) and [How money works in the cloud](How-Money-Works-in-the-Cloud.md); no step is renumbered. About 75 minutes with the free local load test (est.); unverified draft; not counted in the path totals. |
 | [Logs, SIEM and detection basics](Logs-SIEM-and-Detection-Basics.md) | "Log", "SIEM", "rule", "baseline" or "false positive" are only words to you, or you want to read an SSH log line and write a detection rule. A foundations side page to [Detection, Wazuh and the landscape](Detection-and-Monitoring-Wazuh-and-the-Landscape.md), read after [Droplet hardening](Droplet-Hardening.md) (core step 14) and before [Cloud telemetry: what and why](Cloud-Telemetry-What-and-Why.md); no step is renumbered. About an hour and a half with the free exercises on invented logs (est.); the optional own-account path is costed on the [Build your own mini SOC](Build-Your-Own-Mini-SOC.md) page; not counted in the path totals. |
 | [DFIR toolkits and live triage: SIFT, Velociraptor, KAPE and the incident response workflow](DFIR-Toolkits-and-Live-Triage-SIFT-Velociraptor-KAPE-and-the-Incident-Response-Workflow.md) | An alert fired and you want to know what to collect from the machine, or SIFT, Velociraptor, KAPE and FTK Imager are only names to you. Read after [Logs, SIEM and detection basics](Logs-SIEM-and-Detection-Basics.md); part of the digital forensics series and does not need its other pages. About 2 hours with the free exercise (est.); unverified draft; not counted in the path totals. |
@@ -285,4 +334,4 @@ Operator guides that live in the repository rather than the wiki: [stage 0](http
 
 ## Keeping this page honest
 
-A test (`tests/test_wiki_navigation.py`) fails if a wiki page is in neither the sidebar nor this page, if the sidebar links to a page that does not exist, if a **Next** line names a page that does not exist, or if a page appears twice within one path above. When you add a wiki page, add it to a path here, and add one line for it to `docs/wiki/_nav.yaml` (then run `python -I scripts/gen_wiki_nav.py`, which rewrites [Contents](Contents.md) and the sidebar), in the same pull request.
+A test (`tests/test_wiki_navigation.py`) fails if a wiki page is in neither the sidebar nor this page, if the sidebar links to a page that does not exist, if a **Next** line names a page that does not exist, or if a page appears twice within one path above. When you add a wiki page, add it to a path here, and add one line for it to its group file in `docs/wiki/_nav/` (then run `python -I scripts/gen_wiki_nav.py`, which rewrites [Contents](Contents.md) and the sidebar), in the same pull request.

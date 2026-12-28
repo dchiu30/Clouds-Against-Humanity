@@ -15,6 +15,7 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from wikitext import glossary_text, nav_text
 
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "docs" / "wiki"
@@ -210,20 +211,20 @@ def test_the_common_mistakes_table_names_the_raid_is_a_backup_mistake():
 
 
 def test_the_lesson_is_registered_in_contents_and_reading_order_not_the_sidebar():
-    nav = (WIKI / "_nav.yaml").read_text(encoding="utf-8")
+    nav = nav_text(WIKI)
     entry = nav.split(f"page: {NAME},")[1].split("\n")[0]
     assert 'status: "draft"' in entry
     assert "sidebar" not in entry, "new lessons are reached from Contents and Reading Order, not the sidebar"
     for special in ("Contents.md", "Reading-Order.md"):
         assert f"{NAME}.md" in (WIKI / special).read_text(encoding="utf-8"), special
-    rows = [line for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines() if f"{NAME}.md" in line]
+    rows = [line for line in glossary_text(WIKI).splitlines() if f"{NAME}.md" in line]
     assert len(rows) >= 5, "expected glossary rows for the new terms"
 
 
 def test_glossary_rows_point_at_real_headings():
     heads = {re.sub(r"[^a-z0-9-]", "", h.lower().replace(" ", "-")) for h in re.findall(r"^#+ (.+)$", text(), re.MULTILINE)}
     anchors = set()
-    for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines():
+    for line in glossary_text(WIKI).splitlines():
         anchors.update(re.findall(rf"{NAME}\.md#([a-z0-9-]+)", line))
     assert anchors, "the guard collected nothing"
     assert anchors <= heads, sorted(anchors - heads)

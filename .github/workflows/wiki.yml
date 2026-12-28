@@ -34,10 +34,10 @@ permissions: {}
 
 jobs:
   wiki:
-    uses: ChiefGyk3D/git-your-ship-together/.github/workflows/wiki-publish.yml@01f397834f7acc553593abefbba135b18f580730 # v1.34.0
+    uses: ChiefGyk3D/git-your-ship-together/.github/workflows/wiki-publish.yml@5c1a813d8ad21adf845d221c59d17ce9406d5e53 # v1.41.0
     permissions:
       contents: write  # the publish job only, on main; the generate job holds contents: read
     with:
-      install-command: pip install pyyaml==6.0.2  # gen-wiki.sh renders the page navigation from docs/wiki/_nav.yaml
+      install-command: pip install pyyaml==6.0.2  # gen-wiki.sh renders the page navigation from docs/wiki/_nav/
       generate-command: bash scripts/gen-wiki.sh "$OUT_DIR"
       out-dir: wiki-out

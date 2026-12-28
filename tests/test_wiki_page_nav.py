@@ -2,7 +2,7 @@
 """The navigation blocks on every published wiki page (issue #417, moved to the publish step by issue #521).
 
 The blocks are not stored in docs/wiki/*.md any more: the publish step (scripts/gen_wiki_nav.py --publish-to, which
-scripts/gen-wiki.sh runs) renders them from docs/wiki/_nav.yaml. The tests below therefore read the PUBLISHED pages
+scripts/gen-wiki.sh runs) renders them from docs/wiki/_nav/. The tests below therefore read the PUBLISHED pages
 for everything about the blocks, and the repository pages only to prove they carry none.
 
 What is proved:
@@ -438,7 +438,7 @@ def test_a_manifest_edit_changes_the_published_pages_and_no_page_file(tmp_path):
     after = publish(tmp_path, tmp_path / "out2")
     assert "Tee second" in after["T3"] and "Tee second" in after["T1"]
     changed = sorted(p.name for p in wiki.iterdir() if p.is_file() and p.read_bytes() != files.get(p.name))
-    assert changed == ["Contents.md", "Home.md", "_Sidebar.md"], changed  # the registries only, never a lesson page
+    assert changed == ["Contents.md", "_Sidebar.md"], changed  # the registries only, never a lesson page
     assert gwn.strip_page_nav(after["T3"]) == texts["T3"]
 
 

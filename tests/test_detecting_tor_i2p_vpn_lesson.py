@@ -15,7 +15,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from wikitext import page_text
+from wikitext import GLOSSARY_FILES, glossary_text, nav_text, page_text
 
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "docs" / "wiki"
@@ -194,7 +194,7 @@ def test_the_exercise_link_guard_bites():
 
 
 def test_the_lesson_is_registered_in_contents_reading_order_nav_and_the_defend_track():
-    nav = (WIKI / "_nav.yaml").read_text(encoding="utf-8")
+    nav = nav_text(WIKI)
     line = next(row for row in nav.splitlines() if f"{{page: {NAME}," in row)
     assert 'status: "draft"' in line
     assert 'subgroup: "Detection and monitoring"' in line
@@ -217,7 +217,7 @@ def test_glossary_rows_point_at_real_headings_and_no_term_is_defined_twice():
     rows = 0
     terms = []
     mine = []
-    for line in (WIKI / "Glossary.md").read_text(encoding="utf-8").splitlines():
+    for line in glossary_text(WIKI).splitlines():
         if line.startswith("| **"):
             terms.append(line.split("**")[1].lower())
             if f"{NAME}.md" in line:
@@ -410,12 +410,12 @@ def test_what_the_wiki_already_teaches_is_stated_from_the_pages_and_the_gap_is_n
                  "Logs-SIEM-and-Detection-Basics"):
         assert page in section, page
     assert "Zeek" in section and "no page in the wiki teaches it" in section.lower()
-    ids = (WIKI / "IDS-and-IPS-Snort-and-Suricata.md").read_text(encoding="utf-8")
+    ids = "\n".join(p.read_text(encoding="utf-8") for p in sorted(WIKI.glob("IDS-and-IPS-Snort-and-Suricata*.md")))  # hub and parts (#562)
     wazuh = (WIKI / "Wazuh-SIEM-and-Data-Pipelines.md").read_text(encoding="utf-8")
     assert "ja3" in ids and "pfSense" in ids  # what the page says the IDS lesson teaches really is there
     assert "CDB" not in wazuh and "Syscollector" not in wazuh  # and the gap it names is real
     zeek_pages = [p.name for p in WIKI.glob("*.md") if "zeek" in p.read_text(encoding="utf-8").lower()
-                  and p.name not in {"Glossary.md", NAME + ".md"} and "Detecting-and-Managing" not in p.name]
+                  and p.name not in {*GLOSSARY_FILES, NAME + ".md"} and "Detecting-and-Managing" not in p.name]
     assert not zeek_pages, f"the page says no wiki page mentions Zeek, but these do: {zeek_pages}"
 
 

@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pytest
 from lesson_guard_data import DEFAULTS, NO_REGISTER, PAGES
-from wikitext import gen_wiki_nav, page_text
+from wikitext import GLOSSARY_FILES, gen_wiki_nav, glossary_text, nav_text, page_text
 
 ROOT = Path(__file__).resolve().parent.parent
 WIKI = ROOT / "docs" / "wiki"
@@ -70,17 +70,32 @@ def read(path: Path) -> str:
 
 @functools.cache
 def nav_entries() -> dict[str, str]:
-    """page name -> its _nav.yaml line, for every entry that carries a `status`."""
+    """page name -> its docs/wiki/_nav/ line, for every entry that carries a `status`."""
     found = {}
-    for line in read(WIKI / "_nav.yaml").splitlines():
+    for line in nav_text(WIKI).splitlines():
         m = re.search(r"\bpage: ([^,]+),", line)
         if m and re.search(r'\bstatus: "', line):
             found[m.group(1)] = line
     return found
 
 
+@functools.cache
+def series_sidebar_entries() -> dict[str, str]:
+    """page name -> the sidebar link text its series is shown as ("[Series name](First-Page.md)"), for every page
+    that carries a `series` in the manifest."""
+    manifest = gen_wiki_nav.read_manifest(ROOT)
+    found = {}
+    for entries in manifest["pages"].values():
+        first: dict[str, str] = {}
+        for e in entries:
+            if e.get("series"):
+                first.setdefault(e["series"], e["page"])
+                found[e["page"]] = f"[{e['series']}]({first[e['series']]}.md)"
+    return found
+
+
 def lesson_pages() -> list[str]:
-    """The discovery rule: a page is a lesson when its _nav.yaml entry carries a `status` AND the page has a
+    """The discovery rule: a page is a lesson when its docs/wiki/_nav/ entry carries a `status` AND the page has a
     `## Claims register` section. Those two together are what every old per-lesson file guarded; the status-only
     pages without a register (the cloud-provider and telemetry pages) are not lessons of this form."""
     names = []
@@ -138,13 +153,13 @@ def dead_own_anchors(body: str) -> list[str]:
 
 def glossary_anchors(name: str) -> set[str]:
     found: set[str] = set()
-    for line in read(WIKI / "Glossary.md").splitlines():
+    for line in glossary_text(WIKI).splitlines():
         found.update(re.findall(rf"{re.escape(name)}\.md#([a-z0-9_-]+)", line))
     return found
 
 
 def glossary_rows(name: str) -> int:
-    return sum(1 for line in read(WIKI / "Glossary.md").splitlines() if f"{name}.md" in line)
+    return sum(1 for line in glossary_text(WIKI).splitlines() if f"{name}.md" in line)
 
 
 # The repository gate `identifier_check.py --root .` scans every tracked file with every pattern. This suite applies
@@ -216,7 +231,7 @@ def test_every_status_page_is_a_lesson_or_listed_as_having_no_register():
             assert name not in NO_REGISTER, f"[{name}] rule 'discovery': now has a claims register; remove it from NO_REGISTER in tests/lesson_guard_data.py"
         else:
             assert name in NO_REGISTER, (
-                f"[{name}] rule 'discovery': carries a status in _nav.yaml but has no '## Claims register'. "
+                f"[{name}] rule 'discovery': carries a status in docs/wiki/_nav/ but has no '## Claims register'. "
                 "A lesson that lost its register must get it back; a new page without one goes in NO_REGISTER in tests/lesson_guard_data.py"
             )
     assert not [n for n in NO_REGISTER if n not in nav_entries()], "NO_REGISTER names a page that no longer carries a status"
@@ -306,6 +321,12 @@ def test_page_is_registered_and_glossary_anchors_resolve(name):
     for special in NAV_PLACES:
         if special in c.get("nav_places_skip", ()):
             continue
+        if special == "_Sidebar.md" and name in series_sidebar_entries():
+            # A page folded into a series (issue #559) shows in the sidebar as its series line, a link to the
+            # first page of the series; Contents still lists it by file name.
+            shown = series_sidebar_entries()[name]
+            assert shown in read(WIKI / special), fail(name, "registered in the sidebar as its series entry", shown)
+            continue
         assert f"{name}.md" in read(WIKI / special), fail(name, "registered in navigation file", special)
     assert glossary_rows(name) >= c["min_glossary_rows"], fail(name, "glossary rows for the new terms", f"{glossary_rows(name)} < {c['min_glossary_rows']}")
     anchors = glossary_anchors(name)
@@ -324,6 +345,15 @@ REGISTER_BAD = "## Claims register\n\n| Claim | Source | Status |\n|---|---|---|
 def test_guard_bites_register_status():
     assert rows_with_bad_status(REGISTER_BAD, ("Read",)) == ["X", "Z"]
     assert rows_with_bad_status("## Claims register\n\n| Claim | Source | Status |\n|---|---|---|\n| X | y | Read |\n", ("Read",)) == []
+
+
+def test_guard_finds_series_pages_by_their_series_entry():
+    entries = series_sidebar_entries()
+    assert len(entries) >= 11, "the series guard collected too few pages"
+    assert entries["Deception-and-Honeypots-Cloud-Cowrie-Weekend"] == "[Deception and honeypots](Deception-and-Honeypots-Start-Here.md)"
+    assert entries["Deception-and-Honeypots-Cloud-Cowrie-Weekend"] in read(WIKI / "_Sidebar.md")
+    assert "[Not the series](Deception-and-Honeypots-Start-Here.md)" not in read(WIKI / "_Sidebar.md")
+    assert "Deception-and-Honeypots-Cloud-Cowrie-Weekend.md" in read(WIKI / "Contents.md")
 
 
 def test_guard_bites_addresses():
@@ -435,7 +465,7 @@ def check_row(name: str, row: dict) -> None:
         assert all(w in picked[0][0] for w in want.get("first_has", ())), f"{rid}: register row {picked[0][0][:60]!r} lacks {want.get('first_has')}"
         assert all(w in picked[0][1] for w in want.get("second_has", ())), f"{rid}: register row source cell lacks {want.get('second_has')}"
     if "inbound_min" in row:
-        skip = {"Glossary.md", "_Sidebar.md", "Reading-Order.md", "Contents.md", f"{name}.md"}
+        skip = {*GLOSSARY_FILES, "_Sidebar.md", "Reading-Order.md", "Contents.md", f"{name}.md"}
         inbound = [p.name for p in WIKI.glob("*.md") if p.name not in skip and f"{name}.md" in p.read_text(encoding="utf-8")]
         assert len(inbound) >= row["inbound_min"], f"{rid}: only {len(inbound)} inbound lessons link here: {inbound}"
     for lesson in row.get("inbound_all", ()):
